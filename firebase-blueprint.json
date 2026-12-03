@@ -1,0 +1,462 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Root workspace settings for an authenticated creator.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "billingCycleDay": {
+          "type": "integer"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "billingCycleDay", "seeded", "createdAt", "updatedAt"]
+    },
+    "Channel": {
+      "title": "Channel",
+      "description": "A short-form vertical video channel preset with visual style, recurring host, and storytelling formula.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "niche": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "platforms": {
+          "type": "array",
+          "description": "Target short-form platforms (max 6)."
+        },
+        "visualStylePreset": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "recurringHost": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "storytellingFormula": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "useSearchGrounding": {
+          "type": "boolean"
+        },
+        "accentTheme": {
+          "type": "string",
+          "enum": ["amber", "cyan", "emerald", "rose", "violet"]
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "niche",
+        "platforms",
+        "visualStylePreset",
+        "recurringHost",
+        "storytellingFormula",
+        "useSearchGrounding",
+        "accentTheme",
+        "isDefault",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoPackage": {
+      "title": "VideoPackage",
+      "description": "Generated 3-step AI video production package for NotebookLM, Google Flow, and social upload.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "isAutoTopic": {
+          "type": "boolean"
+        },
+        "notebookQueries": {
+          "type": "array"
+        },
+        "producerNotes": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 6000
+        },
+        "flowClip1": {
+          "type": "object",
+          "properties": {
+            "sceneTitle": { "type": "string", "maxLength": 150 },
+            "modelTag": { "type": "string", "maxLength": 80 },
+            "durationLabel": { "type": "string", "maxLength": 40 },
+            "prompt": { "type": "string", "maxLength": 3000 }
+          },
+          "required": ["sceneTitle", "modelTag", "durationLabel", "prompt"]
+        },
+        "flowClip2": {
+          "type": "object",
+          "properties": {
+            "sceneTitle": { "type": "string", "maxLength": 150 },
+            "modelTag": { "type": "string", "maxLength": 80 },
+            "durationLabel": { "type": "string", "maxLength": 40 },
+            "prompt": { "type": "string", "maxLength": 3000 }
+          },
+          "required": ["sceneTitle", "modelTag", "durationLabel", "prompt"]
+        },
+        "flowClip3": {
+          "type": "object",
+          "properties": {
+            "sceneTitle": { "type": "string", "maxLength": 150 },
+            "modelTag": { "type": "string", "maxLength": 80 },
+            "durationLabel": { "type": "string", "maxLength": 40 },
+            "prompt": { "type": "string", "maxLength": 3000 }
+          },
+          "required": ["sceneTitle", "modelTag", "durationLabel", "prompt"]
+        },
+        "uploadTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "uploadCaption": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2500
+        },
+        "hashtags": {
+          "type": "array"
+        },
+        "aiDisclosureReminder": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "groundingSources": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "channelId",
+        "channelName",
+        "topic",
+        "isAutoTopic",
+        "notebookQueries",
+        "producerNotes",
+        "flowClip1",
+        "flowClip2",
+        "flowClip3",
+        "uploadTitle",
+        "uploadCaption",
+        "hashtags",
+        "aiDisclosureReminder",
+        "groundingSources",
+        "createdAt"
+      ]
+    },
+    "CreditState": {
+      "title": "CreditState",
+      "description": "Tracks Google AI Plus daily 50-credit pool, monthly 200-credit bonus pool, and Notebook Studio overview count.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dailyPoolLimit": {
+          "type": "integer"
+        },
+        "dailyCreditsUsed": {
+          "type": "integer"
+        },
+        "firstGenTimestampMs": {
+          "type": "integer"
+        },
+        "dailyResetTimestampMs": {
+          "type": "integer"
+        },
+        "monthlyBonusLimit": {
+          "type": "integer"
+        },
+        "monthlyBonusUsed": {
+          "type": "integer"
+        },
+        "billingCycleDay": {
+          "type": "integer"
+        },
+        "monthlyCycleKey": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "notebookDailyLimit": {
+          "type": "integer"
+        },
+        "notebookOverviewsToday": {
+          "type": "integer"
+        },
+        "notebookDateKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dailyPoolLimit",
+        "dailyCreditsUsed",
+        "firstGenTimestampMs",
+        "dailyResetTimestampMs",
+        "monthlyBonusLimit",
+        "monthlyBonusUsed",
+        "billingCycleDay",
+        "monthlyCycleKey",
+        "notebookDailyLimit",
+        "notebookOverviewsToday",
+        "notebookDateKey",
+        "updatedAt"
+      ]
+    },
+    "CreditLog": {
+      "title": "CreditLog",
+      "description": "Ledger entry for Google Flow credit deductions, free 1080p upscales, and Notebook Studio Video Overviews.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "veo_lite",
+            "omni_720p",
+            "omni_extend",
+            "upscale_1080p",
+            "notebook_overview",
+            "daily_reset",
+            "monthly_reset"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "creditsDelta": {
+          "type": "integer"
+        },
+        "poolUsed": {
+          "type": "string",
+          "enum": ["daily", "monthly", "split", "free", "notebook"]
+        },
+        "seconds": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "actionType",
+        "label",
+        "creditsDelta",
+        "poolUsed",
+        "seconds",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "PlannerDay": {
+      "title": "PlannerDay",
+      "description": "One day in the alternating 7-day production schedule with 5 production workflow checkboxes.",
+      "type": "object",
+      "properties": {
+        "dayKey": {
+          "type": "string",
+          "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "dayOrder": {
+          "type": "integer"
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "topicNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "stepGeneratePackage": { "type": "boolean" },
+        "stepNotebookMp4": { "type": "boolean" },
+        "stepFlowClips": { "type": "boolean" },
+        "stepCapcutAssemble": { "type": "boolean" },
+        "stepUploadAiLabel": { "type": "boolean" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "dayKey",
+        "ownerId",
+        "dayLabel",
+        "dayOrder",
+        "channelId",
+        "channelName",
+        "topicNote",
+        "stepGeneratePackage",
+        "stepNotebookMp4",
+        "stepFlowClips",
+        "stepCapcutAssemble",
+        "stepUploadAiLabel",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Root workspace metadata owned by userId."
+    },
+    "/users/{userId}/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/Channel" },
+      "description": "User-configured video channels and niche presets."
+    },
+    "/users/{userId}/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/VideoPackage" },
+      "description": "Generated AI video packages with NotebookLM queries, Flow prompts, and upload metadata."
+    },
+    "/users/{userId}/creditState/{stateId}": {
+      "schema": { "$ref": "#/entities/CreditState" },
+      "description": "Active Google AI Plus credit pools and Notebook Studio daily overview counter."
+    },
+    "/users/{userId}/creditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/CreditLog" },
+      "description": "Historical log of Flow credit deductions, upscales, and Notebook overviews."
+    },
+    "/users/{userId}/plannerDays/{dayId}": {
+      "schema": { "$ref": "#/entities/PlannerDay" },
+      "description": "Alternating 7-day production schedule and step checkboxes."
+    }
+  }
+}

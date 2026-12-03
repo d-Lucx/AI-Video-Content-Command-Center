@@ -1,0 +1,6 @@
+{
+  "name": "AI Video Content Command Center",
+  "description": "Full-stack production workspace for Gemini Notebook and Google Flow 9:16 vertical short-form video channels with Search Grounding, AI Plus credit tracking, and a 7-day alternating production planner.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

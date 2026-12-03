@@ -1,0 +1,360 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isStringList(val, minSize, maxSize, itemMaxLen) {
+      return val is list &&
+        val.size() >= minSize &&
+        val.size() <= maxSize &&
+        (val.size() == 0 || (val[0] is string && val[0].size() <= itemMaxLen));
+    }
+
+    function workspaceExistsAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Entity Validators
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'billingCycleDay', 'seeded', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'displayName', 'billingCycleDay', 'seeded', 'createdAt', 'updatedAt']) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isNonEmptyString(data.displayName, 1, 120) &&
+        data.billingCycleDay is int &&
+        data.billingCycleDay >= 1 &&
+        data.billingCycleDay <= 28 &&
+        data.seeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChannel(data, userId, channelId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'niche', 'platforms', 'visualStylePreset',
+          'recurringHost', 'storytellingFormula', 'useSearchGrounding',
+          'accentTheme', 'isDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'niche', 'platforms', 'visualStylePreset',
+          'recurringHost', 'storytellingFormula', 'useSearchGrounding',
+          'accentTheme', 'isDefault', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == channelId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isNonEmptyString(data.name, 2, 120) &&
+        isNonEmptyString(data.niche, 2, 120) &&
+        isStringList(data.platforms, 1, 6, 40) &&
+        isNonEmptyString(data.visualStylePreset, 10, 1500) &&
+        isNonEmptyString(data.recurringHost, 5, 1500) &&
+        isNonEmptyString(data.storytellingFormula, 5, 1000) &&
+        data.useSearchGrounding is bool &&
+        data.accentTheme in ['amber', 'cyan', 'emerald', 'rose', 'violet'] &&
+        data.isDefault is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFlowClip(clip) {
+      return clip is map &&
+        clip.keys().hasAll(['sceneTitle', 'modelTag', 'durationLabel', 'prompt']) &&
+        clip.keys().hasOnly(['sceneTitle', 'modelTag', 'durationLabel', 'prompt']) &&
+        isNonEmptyString(clip.sceneTitle, 1, 150) &&
+        isNonEmptyString(clip.modelTag, 1, 80) &&
+        isNonEmptyString(clip.durationLabel, 1, 40) &&
+        isNonEmptyString(clip.prompt, 5, 3000);
+    }
+
+    function isValidVideoPackage(data, userId, packageId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'channelId', 'channelName', 'topic', 'isAutoTopic',
+          'notebookQueries', 'producerNotes', 'flowClip1', 'flowClip2', 'flowClip3',
+          'uploadTitle', 'uploadCaption', 'hashtags', 'aiDisclosureReminder',
+          'groundingSources', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'channelId', 'channelName', 'topic', 'isAutoTopic',
+          'notebookQueries', 'producerNotes', 'flowClip1', 'flowClip2', 'flowClip3',
+          'uploadTitle', 'uploadCaption', 'hashtags', 'aiDisclosureReminder',
+          'groundingSources', 'createdAt'
+        ]) &&
+        data.id == packageId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.channelId) &&
+        isNonEmptyString(data.channelName, 1, 120) &&
+        isNonEmptyString(data.topic, 2, 300) &&
+        data.isAutoTopic is bool &&
+        isStringList(data.notebookQueries, 1, 8, 300) &&
+        isNonEmptyString(data.producerNotes, 10, 6000) &&
+        isValidFlowClip(data.flowClip1) &&
+        isValidFlowClip(data.flowClip2) &&
+        isValidFlowClip(data.flowClip3) &&
+        isNonEmptyString(data.uploadTitle, 2, 200) &&
+        isNonEmptyString(data.uploadCaption, 5, 2500) &&
+        isStringList(data.hashtags, 0, 20, 60) &&
+        isNonEmptyString(data.aiDisclosureReminder, 5, 600) &&
+        isStringList(data.groundingSources, 0, 10, 600) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCreditState(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'dailyPoolLimit', 'dailyCreditsUsed', 'firstGenTimestampMs',
+          'dailyResetTimestampMs', 'monthlyBonusLimit', 'monthlyBonusUsed',
+          'billingCycleDay', 'monthlyCycleKey', 'notebookDailyLimit',
+          'notebookOverviewsToday', 'notebookDateKey', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'dailyPoolLimit', 'dailyCreditsUsed', 'firstGenTimestampMs',
+          'dailyResetTimestampMs', 'monthlyBonusLimit', 'monthlyBonusUsed',
+          'billingCycleDay', 'monthlyCycleKey', 'notebookDailyLimit',
+          'notebookOverviewsToday', 'notebookDateKey', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.dailyPoolLimit == 50 &&
+        data.dailyCreditsUsed is int &&
+        data.dailyCreditsUsed >= 0 &&
+        data.dailyCreditsUsed <= 50 &&
+        data.firstGenTimestampMs is int &&
+        data.firstGenTimestampMs >= 0 &&
+        data.dailyResetTimestampMs is int &&
+        data.dailyResetTimestampMs >= 0 &&
+        data.monthlyBonusLimit == 200 &&
+        data.monthlyBonusUsed is int &&
+        data.monthlyBonusUsed >= 0 &&
+        data.monthlyBonusUsed <= 200 &&
+        data.billingCycleDay is int &&
+        data.billingCycleDay >= 1 &&
+        data.billingCycleDay <= 28 &&
+        isNonEmptyString(data.monthlyCycleKey, 4, 20) &&
+        data.notebookDailyLimit is int &&
+        data.notebookDailyLimit >= 10 &&
+        data.notebookDailyLimit <= 15 &&
+        data.notebookOverviewsToday is int &&
+        data.notebookOverviewsToday >= 0 &&
+        data.notebookOverviewsToday <= 30 &&
+        isNonEmptyString(data.notebookDateKey, 8, 20) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCreditLog(data, userId, logId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'actionType', 'label', 'creditsDelta',
+          'poolUsed', 'seconds', 'notes', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'actionType', 'label', 'creditsDelta',
+          'poolUsed', 'seconds', 'notes', 'createdAt'
+        ]) &&
+        data.id == logId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.actionType in [
+          'veo_lite', 'omni_720p', 'omni_extend', 'upscale_1080p',
+          'notebook_overview', 'daily_reset', 'monthly_reset'
+        ] &&
+        isNonEmptyString(data.label, 2, 140) &&
+        data.creditsDelta is int &&
+        data.creditsDelta >= -250 &&
+        data.creditsDelta <= 250 &&
+        data.poolUsed in ['daily', 'monthly', 'split', 'free', 'notebook'] &&
+        data.seconds is int &&
+        data.seconds >= 0 &&
+        data.seconds <= 120 &&
+        isBoundedString(data.notes, 300) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPlannerDay(data, userId, dayId) {
+      return data.keys().hasAll([
+          'dayKey', 'ownerId', 'dayLabel', 'dayOrder', 'channelId',
+          'channelName', 'topicNote', 'stepGeneratePackage', 'stepNotebookMp4',
+          'stepFlowClips', 'stepCapcutAssemble', 'stepUploadAiLabel', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'dayKey', 'ownerId', 'dayLabel', 'dayOrder', 'channelId',
+          'channelName', 'topicNote', 'stepGeneratePackage', 'stepNotebookMp4',
+          'stepFlowClips', 'stepCapcutAssemble', 'stepUploadAiLabel', 'updatedAt'
+        ]) &&
+        data.dayKey == dayId &&
+        data.dayKey in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isNonEmptyString(data.dayLabel, 3, 20) &&
+        data.dayOrder is int &&
+        data.dayOrder >= 1 &&
+        data.dayOrder <= 7 &&
+        isValidId(data.channelId) &&
+        isNonEmptyString(data.channelName, 1, 120) &&
+        isBoundedString(data.topicNote, 240) &&
+        data.stepGeneratePackage is bool &&
+        data.stepNotebookMp4 is bool &&
+        data.stepFlowClips is bool &&
+        data.stepCapcutAssemble is bool &&
+        data.stepUploadAiLabel is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserWorkspace(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserWorkspace(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'billingCycleDay', 'seeded', 'updatedAt']);
+      allow delete: if false;
+
+      match /channels/{channelId} {
+        allow get: if isValidId(userId) && isValidId(channelId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(channelId) &&
+          isOwner(userId) &&
+          isValidChannel(incoming(), userId, channelId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          workspaceExistsAfter(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(channelId) &&
+          isOwner(userId) &&
+          isValidChannel(incoming(), userId, channelId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().isDefault == existing().isDefault &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'niche', 'platforms', 'visualStylePreset', 'recurringHost',
+            'storytellingFormula', 'useSearchGrounding', 'accentTheme', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(channelId) && isOwner(userId) && existing().isDefault == false;
+      }
+
+      match /packages/{packageId} {
+        allow get: if isValidId(userId) && isValidId(packageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(packageId) &&
+          isOwner(userId) &&
+          isValidVideoPackage(incoming(), userId, packageId) &&
+          incoming().createdAt == request.time &&
+          workspaceExistsAfter(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(packageId) && isOwner(userId);
+      }
+
+      match /creditState/{stateId} {
+        allow get: if isValidId(userId) && stateId == 'current' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) &&
+          stateId == 'current' &&
+          isOwner(userId) &&
+          isValidCreditState(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          workspaceExistsAfter(userId);
+        allow update: if isValidId(userId) &&
+          stateId == 'current' &&
+          isOwner(userId) &&
+          isValidCreditState(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'dailyCreditsUsed', 'firstGenTimestampMs', 'dailyResetTimestampMs',
+            'monthlyBonusUsed', 'billingCycleDay', 'monthlyCycleKey',
+            'notebookDailyLimit', 'notebookOverviewsToday', 'notebookDateKey', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /creditLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(logId) &&
+          isOwner(userId) &&
+          isValidCreditLog(incoming(), userId, logId) &&
+          incoming().createdAt == request.time &&
+          workspaceExistsAfter(userId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      match /plannerDays/{dayId} {
+        allow get: if isValidId(userId) && isValidId(dayId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(dayId) &&
+          isOwner(userId) &&
+          isValidPlannerDay(incoming(), userId, dayId) &&
+          incoming().updatedAt == request.time &&
+          workspaceExistsAfter(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(dayId) &&
+          isOwner(userId) &&
+          isValidPlannerDay(incoming(), userId, dayId) &&
+          incoming().dayKey == existing().dayKey &&
+          incoming().dayLabel == existing().dayLabel &&
+          incoming().dayOrder == existing().dayOrder &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'channelId', 'channelName', 'topicNote', 'stepGeneratePackage',
+            'stepNotebookMp4', 'stepFlowClips', 'stepCapcutAssemble',
+            'stepUploadAiLabel', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+    }
+  }
+}
