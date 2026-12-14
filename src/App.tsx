@@ -27,7 +27,7 @@ const NAV_TABS: { key: TabKey; label: string; icon: typeof Clapperboard }[] = [
 ];
 
 function DashboardShell() {
-  const { user, authReady, dataReady, creditState, signOutUser } = useWorkspace();
+  const { user, authReady, dataReady, authError, creditState, signOutUser } = useWorkspace();
   const [activeTab, setActiveTab] = useState<TabKey>('command-center');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [preloadChannelId, setPreloadChannelId] = useState<string | null>(null);
@@ -43,6 +43,33 @@ function DashboardShell() {
 
   if (!user) {
     return <AuthGate />;
+  }
+
+  if (authError) {
+    return (
+      <div className="min-h-screen bg-[#0B0F17] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-xl border border-rose-500/30 bg-[#121826] p-6 space-y-4">
+          <h2 className="text-lg font-semibold text-white">Workspace Sync Error</h2>
+          <p className="text-sm text-rose-300 break-words">{authError}</p>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs cursor-pointer"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={signOutUser}
+              className="px-4 py-2 rounded-lg border border-white/10 text-xs text-slate-300 hover:text-white cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!dataReady) {

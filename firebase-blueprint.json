@@ -209,6 +209,10 @@
         "groundingSources": {
           "type": "array"
         },
+        "fallbackNotice": {
+          "type": "string",
+          "maxLength": 160
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -231,6 +235,7 @@
         "hashtags",
         "aiDisclosureReminder",
         "groundingSources",
+        "fallbackNotice",
         "createdAt"
       ]
     },
@@ -431,6 +436,72 @@
         "stepUploadAiLabel",
         "updatedAt"
       ]
+    },
+    "PastUpload": {
+      "title": "PastUpload",
+      "description": "Tracked topic history record (generated or manually uploaded) per channel for deduplication.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "normalizedTopicSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "keywords": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["generated", "uploaded"]
+        },
+        "packageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "channelId",
+        "topicTitle",
+        "normalizedTopicSlug",
+        "keywords",
+        "status",
+        "packageId",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -445,6 +516,10 @@
     "/users/{userId}/packages/{packageId}": {
       "schema": { "$ref": "#/entities/VideoPackage" },
       "description": "Generated AI video packages with NotebookLM queries, Flow prompts, and upload metadata."
+    },
+    "/users/{userId}/pastUploads/{uploadId}": {
+      "schema": { "$ref": "#/entities/PastUpload" },
+      "description": "Channel topic history and uploaded video titles used for no-duplicate topic suggestions."
     },
     "/users/{userId}/creditState/{stateId}": {
       "schema": { "$ref": "#/entities/CreditState" },

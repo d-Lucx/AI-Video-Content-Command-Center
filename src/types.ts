@@ -44,6 +44,7 @@ export interface VideoPackage {
   hashtags: string[];
   aiDisclosureReminder: string;
   groundingSources: string[];
+  fallbackNotice?: string;
   createdAt?: Timestamp | unknown;
 }
 
@@ -103,3 +104,26 @@ export interface PlannerDay {
   stepUploadAiLabel: boolean;
   updatedAt?: Timestamp | unknown;
 }
+
+export type PastUploadStatus = 'generated' | 'uploaded';
+
+export interface PastUpload {
+  id: string;
+  ownerId: string;
+  channelId: string;
+  topicTitle: string;
+  normalizedTopicSlug: string;
+  keywords: string[];
+  status: PastUploadStatus;
+  packageId: string;
+  createdAt?: Timestamp | unknown;
+  updatedAt?: Timestamp | unknown;
+}
+
+export interface TopicSuggestion {
+  topicTitle: string;
+  hookAngle: string;
+  keywords: string[];
+  normalizedTopicSlug: string;
+}
+

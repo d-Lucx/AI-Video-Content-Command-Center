@@ -23,6 +23,7 @@ import {
   Channel,
   CreditLog,
   CreditState,
+  PastUpload,
   PlannerDay,
   VideoPackage,
 } from '../types';
@@ -34,6 +35,7 @@ interface WorkspaceContextValue {
   authError: string | null;
   channels: Channel[];
   packages: VideoPackage[];
+  pastUploads: PastUpload[];
   creditState: CreditState | null;
   creditLogs: CreditLog[];
   plannerDays: PlannerDay[];
@@ -60,6 +62,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const [channels, setChannels] = useState<Channel[]>([]);
   const [packages, setPackages] = useState<VideoPackage[]>([]);
+  const [pastUploads, setPastUploads] = useState<PastUpload[]>([]);
   const [creditState, setCreditState] = useState<CreditState | null>(null);
   const [creditLogs, setCreditLogs] = useState<CreditLog[]>([]);
   const [plannerDays, setPlannerDays] = useState<PlannerDay[]>([]);
@@ -72,6 +75,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (!nextUser) {
         setChannels([]);
         setPackages([]);
+        setPastUploads([]);
         setCreditState(null);
         setCreditLogs([]);
         setPlannerDays([]);
@@ -102,12 +106,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const uid = user.uid;
     let loadedChannels = false;
     let loadedPackages = false;
+    let loadedUploads = false;
     let loadedCredits = false;
     let loadedLogs = false;
     let loadedPlanner = false;
 
     const markReady = () => {
-      if (loadedChannels && loadedPackages && loadedCredits && loadedLogs && loadedPlanner) {
+      if (
+        loadedChannels &&
+        loadedPackages &&
+        loadedUploads &&
+        loadedCredits &&
+        loadedLogs &&
+        loadedPlanner
+      ) {
         setDataReady(true);
       }
     };
@@ -139,6 +151,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         markReady();
       },
       (err) => handleFirestoreError(err, OperationType.LIST, pkgPath)
+    );
+
+    const uploadsPath = `users/${uid}/pastUploads`;
+    const unsubUploads = onSnapshot(
+      query(collection(db, uploadsPath), where('ownerId', '==', uid)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as PastUpload);
+        list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        setPastUploads(list);
+        loadedUploads = true;
+        markReady();
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, uploadsPath)
     );
 
     const creditPath = `users/${uid}/creditState/current`;
@@ -187,6 +212,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       unsubChannels();
       unsubPackages();
+      unsubUploads();
       unsubCredits();
       unsubLogs();
       unsubPlanner();
@@ -219,13 +245,25 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       authError,
       channels,
       packages,
+      pastUploads,
       creditState,
       creditLogs,
       plannerDays,
       signInWithGoogle,
       signOutUser,
     }),
-    [user, authReady, dataReady, authError, channels, packages, creditState, creditLogs, plannerDays]
+    [
+      user,
+      authReady,
+      dataReady,
+      authError,
+      channels,
+      packages,
+      pastUploads,
+      creditState,
+      creditLogs,
+      plannerDays,
+    ]
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

@@ -20,11 +20,14 @@ import {
   CreditPoolUsed,
   CreditState,
   DayKey,
+  PastUpload,
+  PastUploadStatus,
   PlannerDay,
   VideoPackage,
 } from '../types';
 import { db } from './firebase';
 import { handleFirestoreError, OperationType } from './firestoreError';
+import { extractKeywords, normalizeTopicSlug } from './topicSimilarity';
 
 export function makeSafeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -224,43 +227,207 @@ export async function saveVideoPackage(
   const id = makeSafeId('pkg');
   const path = `users/${userId}/packages/${id}`;
   try {
-    await setDoc(doc(db, 'users', userId, 'packages', id), {
+    const ensureMin = (val: string, minLen: number, fallback: string) => {
+      const cleaned = val.trim();
+      return cleaned.length >= minLen ? cleaned : fallback;
+    };
+
+    const sanitizeClip = (clip: VideoPackage['flowClip1'], fallbackTitle: string) => ({
+      sceneTitle: ensureMin(clip.sceneTitle, 1, fallbackTitle).slice(0, 150),
+      modelTag: ensureMin(clip.modelTag, 1, 'Veo 3.1 Lite').slice(0, 80),
+      durationLabel: ensureMin(clip.durationLabel, 1, '6s · 9:16').slice(0, 40),
+      prompt: ensureMin(clip.prompt, 5, '9:16 vertical cinematic scene').slice(0, 3000),
+    });
+
+    const finalTopic = ensureMin(pkg.topic, 2, 'Daily Vertical Short').slice(0, 300);
+    const topicSlug = normalizeTopicSlug(finalTopic);
+    const topicKeywords = extractKeywords(finalTopic);
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users', userId, 'packages', id), {
       id,
       ownerId: userId,
       channelId: pkg.channelId,
-      channelName: pkg.channelName.slice(0, 120),
-      topic: pkg.topic.slice(0, 300),
+      channelName: ensureMin(pkg.channelName, 1, 'Channel').slice(0, 120),
+      topic: finalTopic,
       isAutoTopic: Boolean(pkg.isAutoTopic),
-      notebookQueries: pkg.notebookQueries.slice(0, 8).map((q) => q.slice(0, 300)),
-      producerNotes: pkg.producerNotes.slice(0, 6000),
-      flowClip1: {
-        sceneTitle: pkg.flowClip1.sceneTitle.slice(0, 150),
-        modelTag: pkg.flowClip1.modelTag.slice(0, 80),
-        durationLabel: pkg.flowClip1.durationLabel.slice(0, 40),
-        prompt: pkg.flowClip1.prompt.slice(0, 3000),
-      },
-      flowClip2: {
-        sceneTitle: pkg.flowClip2.sceneTitle.slice(0, 150),
-        modelTag: pkg.flowClip2.modelTag.slice(0, 80),
-        durationLabel: pkg.flowClip2.durationLabel.slice(0, 40),
-        prompt: pkg.flowClip2.prompt.slice(0, 3000),
-      },
-      flowClip3: {
-        sceneTitle: pkg.flowClip3.sceneTitle.slice(0, 150),
-        modelTag: pkg.flowClip3.modelTag.slice(0, 80),
-        durationLabel: pkg.flowClip3.durationLabel.slice(0, 40),
-        prompt: pkg.flowClip3.prompt.slice(0, 3000),
-      },
-      uploadTitle: pkg.uploadTitle.slice(0, 200),
-      uploadCaption: pkg.uploadCaption.slice(0, 2500),
+      notebookQueries: pkg.notebookQueries
+        .map((q) => q.trim().slice(0, 300))
+        .filter(Boolean)
+        .slice(0, 8),
+      producerNotes: ensureMin(
+        pkg.producerNotes,
+        10,
+        'Deliver a punchy 60-second vertical overview following the channel formula.'
+      ).slice(0, 6000),
+      flowClip1: sanitizeClip(pkg.flowClip1, 'Cold-Open Hook'),
+      flowClip2: sanitizeClip(pkg.flowClip2, 'Core Story B-Roll'),
+      flowClip3: sanitizeClip(pkg.flowClip3, 'Climax Payoff'),
+      uploadTitle: ensureMin(pkg.uploadTitle, 2, 'New Vertical Short').slice(0, 200),
+      uploadCaption: ensureMin(
+        pkg.uploadCaption,
+        5,
+        'Watch till the end and share your thoughts below.'
+      ).slice(0, 2500),
       hashtags: pkg.hashtags.slice(0, 20).map((h) => h.slice(0, 60)),
-      aiDisclosureReminder: pkg.aiDisclosureReminder.slice(0, 600),
+      aiDisclosureReminder: ensureMin(
+        pkg.aiDisclosureReminder,
+        5,
+        'Toggle AI-generated content label before publishing.'
+      ).slice(0, 600),
       groundingSources: pkg.groundingSources.slice(0, 10).map((s) => s.slice(0, 600)),
+      fallbackNotice: (pkg.fallbackNotice || '').slice(0, 160),
       createdAt: serverTimestamp(),
+    });
+
+    const uploadId = makeSafeId('hist');
+    batch.set(doc(db, 'users', userId, 'pastUploads', uploadId), {
+      id: uploadId,
+      ownerId: userId,
+      channelId: pkg.channelId,
+      topicTitle: finalTopic,
+      normalizedTopicSlug: topicSlug,
+      keywords: topicKeywords,
+      status: 'generated' as PastUploadStatus,
+      packageId: id,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function recordTopicHistory(
+  userId: string,
+  params: {
+    channelId: string;
+    topicTitle: string;
+    status: PastUploadStatus;
+    packageId?: string;
+    existingUploads: PastUpload[];
+  }
+): Promise<string> {
+  const cleanTitle = params.topicTitle.trim().slice(0, 300);
+  if (cleanTitle.length < 2) {
+    throw new Error('Topic title must be at least 2 characters.');
+  }
+  const slug = normalizeTopicSlug(cleanTitle);
+  const existing = params.existingUploads.find(
+    (u) =>
+      u.channelId === params.channelId &&
+      ((params.packageId && u.packageId === params.packageId) ||
+        u.normalizedTopicSlug === slug)
+  );
+
+  if (existing) {
+    const path = `users/${userId}/pastUploads/${existing.id}`;
+    try {
+      await updateDoc(doc(db, 'users', userId, 'pastUploads', existing.id), {
+        status: params.status,
+        packageId: (params.packageId ?? existing.packageId ?? '').slice(0, 128),
+        updatedAt: serverTimestamp(),
+      });
+      return existing.id;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  }
+
+  const id = makeSafeId('hist');
+  const path = `users/${userId}/pastUploads/${id}`;
+  try {
+    await setDoc(doc(db, 'users', userId, 'pastUploads', id), {
+      id,
+      ownerId: userId,
+      channelId: params.channelId,
+      topicTitle: cleanTitle,
+      normalizedTopicSlug: slug,
+      keywords: extractKeywords(cleanTitle),
+      status: params.status,
+      packageId: (params.packageId || '').slice(0, 128),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function importPastTitlesBatch(
+  userId: string,
+  channelId: string,
+  rawText: string,
+  existingUploads: PastUpload[]
+): Promise<{ imported: number; skippedDuplicates: number }> {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+    .filter((line) => line.length >= 2);
+
+  const knownSlugs = new Set(
+    existingUploads
+      .filter((u) => u.channelId === channelId)
+      .map((u) => u.normalizedTopicSlug)
+  );
+
+  const toCreate: { title: string; slug: string; keywords: string[] }[] = [];
+  let skippedDuplicates = 0;
+
+  for (const line of lines) {
+    const title = line.slice(0, 300);
+    const slug = normalizeTopicSlug(title);
+    if (knownSlugs.has(slug)) {
+      skippedDuplicates++;
+      continue;
+    }
+    knownSlugs.add(slug);
+    toCreate.push({
+      title,
+      slug,
+      keywords: extractKeywords(title),
+    });
+  }
+
+  const path = `users/${userId}/pastUploads`;
+  try {
+    // Firestore writeBatch supports up to 500 ops; chunk cleanly at 400
+    for (let i = 0; i < toCreate.length; i += 400) {
+      const slice = toCreate.slice(i, i + 400);
+      const batch = writeBatch(db);
+      for (const item of slice) {
+        const id = makeSafeId('hist');
+        batch.set(doc(db, 'users', userId, 'pastUploads', id), {
+          id,
+          ownerId: userId,
+          channelId,
+          topicTitle: item.title,
+          normalizedTopicSlug: item.slug,
+          keywords: item.keywords,
+          status: 'uploaded' as PastUploadStatus,
+          packageId: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return { imported: toCreate.length, skippedDuplicates };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deletePastUpload(userId: string, uploadId: string): Promise<void> {
+  const path = `users/${userId}/pastUploads/${uploadId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'pastUploads', uploadId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

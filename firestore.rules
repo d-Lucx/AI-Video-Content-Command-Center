@@ -109,13 +109,13 @@ service cloud.firestore {
           'id', 'ownerId', 'channelId', 'channelName', 'topic', 'isAutoTopic',
           'notebookQueries', 'producerNotes', 'flowClip1', 'flowClip2', 'flowClip3',
           'uploadTitle', 'uploadCaption', 'hashtags', 'aiDisclosureReminder',
-          'groundingSources', 'createdAt'
+          'groundingSources', 'fallbackNotice', 'createdAt'
         ]) &&
         data.keys().hasOnly([
           'id', 'ownerId', 'channelId', 'channelName', 'topic', 'isAutoTopic',
           'notebookQueries', 'producerNotes', 'flowClip1', 'flowClip2', 'flowClip3',
           'uploadTitle', 'uploadCaption', 'hashtags', 'aiDisclosureReminder',
-          'groundingSources', 'createdAt'
+          'groundingSources', 'fallbackNotice', 'createdAt'
         ]) &&
         data.id == packageId &&
         isValidId(data.id) &&
@@ -135,6 +135,7 @@ service cloud.firestore {
         isStringList(data.hashtags, 0, 20, 60) &&
         isNonEmptyString(data.aiDisclosureReminder, 5, 600) &&
         isStringList(data.groundingSources, 0, 10, 600) &&
+        isBoundedString(data.fallbackNotice, 160) &&
         data.createdAt is timestamp;
     }
 
@@ -238,6 +239,29 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPastUpload(data, userId, uploadId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'channelId', 'topicTitle', 'normalizedTopicSlug',
+          'keywords', 'status', 'packageId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'channelId', 'topicTitle', 'normalizedTopicSlug',
+          'keywords', 'status', 'packageId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == uploadId &&
+        isValidId(data.id) &&
+        data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.channelId) &&
+        isNonEmptyString(data.topicTitle, 2, 300) &&
+        isNonEmptyString(data.normalizedTopicSlug, 1, 300) &&
+        isStringList(data.keywords, 0, 15, 60) &&
+        data.status in ['generated', 'uploaded'] &&
+        isBoundedString(data.packageId, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
@@ -292,6 +316,31 @@ service cloud.firestore {
           workspaceExistsAfter(userId);
         allow update: if false;
         allow delete: if isValidId(userId) && isValidId(packageId) && isOwner(userId);
+      }
+
+      match /pastUploads/{uploadId} {
+        allow get: if isValidId(userId) && isValidId(uploadId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(uploadId) &&
+          isOwner(userId) &&
+          isValidPastUpload(incoming(), userId, uploadId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          workspaceExistsAfter(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(uploadId) &&
+          isOwner(userId) &&
+          isValidPastUpload(incoming(), userId, uploadId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().channelId == existing().channelId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'topicTitle', 'normalizedTopicSlug', 'keywords', 'status', 'packageId', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(uploadId) && isOwner(userId);
       }
 
       match /creditState/{stateId} {

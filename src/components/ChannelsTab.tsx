@@ -4,6 +4,7 @@ import {
   Edit3,
   Film,
   Globe,
+  History,
   Plus,
   Trash2,
   X,
@@ -16,6 +17,7 @@ import {
   updateChannel,
 } from '../lib/firestoreService';
 import { AccentTheme, Channel } from '../types';
+import { ImportPastTitlesModal } from './ImportPastTitlesModal';
 
 const PLATFORM_OPTIONS = [
   'YouTube Shorts',
@@ -56,10 +58,11 @@ const EMPTY_FORM: ChannelFormState = {
 };
 
 export function ChannelsTab() {
-  const { user, channels } = useWorkspace();
+  const { user, channels, pastUploads } = useWorkspace();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [historyModalChannelId, setHistoryModalChannelId] = useState<string | null>(null);
   const [form, setForm] = useState<ChannelFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -448,6 +451,22 @@ export function ChannelsTab() {
                         <p className="text-slate-200 mt-0.5">{ch.storytellingFormula}</p>
                       </div>
                     </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10 text-xs">
+                      <span className="text-slate-400 font-mono">
+                        {pastUploads.filter((u) => u.channelId === ch.id && u.status === 'uploaded').length}{' '}
+                        uploaded ·{' '}
+                        {pastUploads.filter((u) => u.channelId === ch.id).length} tracked
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setHistoryModalChannelId(ch.id)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 hover:text-amber-200 cursor-pointer"
+                      >
+                        <History className="w-3.5 h-3.5" />
+                        <span>Import / Manage Titles</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -455,6 +474,12 @@ export function ChannelsTab() {
           );
         })}
       </div>
+
+      <ImportPastTitlesModal
+        isOpen={historyModalChannelId !== null}
+        initialChannelId={historyModalChannelId ?? undefined}
+        onClose={() => setHistoryModalChannelId(null)}
+      />
     </div>
   );
 }

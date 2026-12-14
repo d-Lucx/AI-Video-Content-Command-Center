@@ -9,9 +9,11 @@ import {
 import { useWorkspace } from '../context/WorkspaceContext';
 import { PLANNER_STEPS } from '../defaults';
 import {
+  recordTopicHistory,
   resetWeeklyPlannerChecks,
   updatePlannerDay,
 } from '../lib/firestoreService';
+import { normalizeTopicSlug } from '../lib/topicSimilarity';
 import { DayKey, PlannerDay } from '../types';
 
 interface WeeklyPlannerTabProps {
@@ -19,7 +21,7 @@ interface WeeklyPlannerTabProps {
 }
 
 export function WeeklyPlannerTab({ onOpenInGenerator }: WeeklyPlannerTabProps) {
-  const { user, plannerDays, channels } = useWorkspace();
+  const { user, plannerDays, channels, pastUploads } = useWorkspace();
   const [topicDrafts, setTopicDrafts] = useState<Record<string, string>>({});
   const [resetting, setResetting] = useState(false);
 
@@ -40,9 +42,37 @@ export function WeeklyPlannerTab({ onOpenInGenerator }: WeeklyPlannerTabProps) {
     stepKey: (typeof PLANNER_STEPS)[number]['key']
   ) => {
     if (!user) return;
+    const nextVal = !day[stepKey];
     await updatePlannerDay(user.uid, day.dayKey, {
-      [stepKey]: !day[stepKey],
+      [stepKey]: nextVal,
     });
+    const note = (topicDrafts[day.dayKey] ?? day.topicNote).trim();
+    if (stepKey === 'stepUploadAiLabel' && note.length >= 2) {
+      await recordTopicHistory(user.uid, {
+        channelId: day.channelId,
+        topicTitle: note,
+        status: nextVal ? 'uploaded' : 'generated',
+        existingUploads: pastUploads,
+      });
+    }
+  };
+
+  const handleMarkDayUploaded = async (day: PlannerDay, topicValue: string) => {
+    if (!user || topicValue.trim().length < 2) return;
+    const slug = normalizeTopicSlug(topicValue);
+    const existing = pastUploads.find(
+      (u) => u.channelId === day.channelId && u.normalizedTopicSlug === slug
+    );
+    const nextStatus = existing?.status === 'uploaded' ? 'generated' : 'uploaded';
+    await recordTopicHistory(user.uid, {
+      channelId: day.channelId,
+      topicTitle: topicValue,
+      status: nextStatus,
+      existingUploads: pastUploads,
+    });
+    if (nextStatus === 'uploaded' && !day.stepUploadAiLabel) {
+      await updatePlannerDay(user.uid, day.dayKey, { stepUploadAiLabel: true });
+    }
   };
 
   const handleChannelChange = async (dayKey: DayKey, nextChannelId: string) => {
@@ -119,6 +149,13 @@ export function WeeklyPlannerTab({ onOpenInGenerator }: WeeklyPlannerTabProps) {
             topicDrafts[day.dayKey] !== undefined
               ? topicDrafts[day.dayKey]
               : day.topicNote;
+          const topicSlug = topicValue.trim().length >= 2 ? normalizeTopicSlug(topicValue) : '';
+          const uploadRecord = topicSlug
+            ? pastUploads.find(
+                (u) => u.channelId === day.channelId && u.normalizedTopicSlug === topicSlug
+              )
+            : undefined;
+          const isTopicUploaded = uploadRecord?.status === 'uploaded';
 
           return (
             <section
@@ -215,7 +252,24 @@ export function WeeklyPlannerTab({ onOpenInGenerator }: WeeklyPlannerTabProps) {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-white/10 flex justify-end">
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                {topicValue.trim().length >= 2 ? (
+                  <button
+                    type="button"
+                    onClick={() => handleMarkDayUploaded(day, topicValue)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium cursor-pointer transition-colors ${
+                      isTopicUploaded
+                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>{isTopicUploaded ? 'Uploaded' : 'Mark as Uploaded'}</span>
+                  </button>
+                ) : (
+                  <span className="text-xs text-slate-500">Add topic to track</span>
+                )}
+
                 <button
                   type="button"
                   onClick={() => onOpenInGenerator(day.channelId, topicValue)}
